@@ -582,7 +582,7 @@ function ACUTIL_SYSMENU_ICON(frame)
 	if acutil.tableLength(ACUTIL_sysmenuAddons) > 0 then
 		local sysmenuDock = frame:GetChild('hudMenuDock')
 		if not sysmenuDock then return end
-		
+
 		-- shift other buttons to the right, so we can place addons button at the left
 		local firstBtn = nil;
 		local offsetX = 50;
