@@ -521,7 +521,7 @@ ui.Chat = acutil.onUIChat;
 -- Addon Sysmenu
 -- ================================================================
 
-ACUTIL_sysmenuMargin = 0;
+ACUTIL_sysmenuButton = nil;
 ACUTIL_sysmenuAddons = {};
 
 function acutil.addSysIcon(name, icon, tooltip, functionString)
@@ -532,98 +532,98 @@ function acutil.addSysIcon(name, icon, tooltip, functionString)
 	ACUTIL_sysmenuAddons[name].tooltip = tooltip;
 	ACUTIL_sysmenuAddons[name].functionString = functionString;
 
-	SYSMENU_CHECK_HIDE_VAR_ICONS_HOOKED(ui.GetFrame("sysmenu"), true);
+	ACUTIL_SYSMENU_ICON(ui.GetFrame("sysmenu"))
 end
 
-function ACUTIL_OPEN_ADDON_SYSMENU()
-	local frm = ui.GetFrame("ACUTIL_ADDON_SYSMENU");
-	if frm ~= nil then
-		if frm:IsVisible() == 1 then
-			frm:ShowWindow(0);
-			return;
+function ACUTIL_OPEN_ADDON_SYSMENU(parent, ctrl, argStr, index)
+	local frame = ctrl:GetTopParentFrame()
+	local label = frame:CreateOrGetControl('richtext', 'acutilAddonTitleLabel', 0, 0, 1, 1)
+	label:SetText("{img sysmenu_sys 22 26} {#EEE5D1}{b}{s18}Addons{/}{/}{/}")
+	label:EnableHitTest(0)
+	label:ShowWindow(0)
+
+	local context = ui.CreateContextMenu('ACUTIL_ADDON_SYSMENU', '{s26} {/}', 0, 0, 246, 100)
+	context:SetSkinName('blackbox_op_50')
+
+	for k,v in pairs(ACUTIL_sysmenuAddons) do
+		local entryText = string.format("{img %s 24 28}  %s", v.icon, v.tooltip)
+		local byFullString = string.find(v.functionString, ')') ~= nil;
+		if byFullString then
+			ui.AddContextMenuItem(context, entryText, v.functionString)
 		else
-			frm:ShowWindow(1);
+			ui.AddContextMenuItem(context, entryText, v.functionString.."()")
 		end
 	end
 
-	if frm == nil then
-		frm = ui.CreateNewFrame("sysmenu", "ACUTIL_ADDON_SYSMENU");
-		frm:RemoveAllChild();
+	local popupWidth = math.max(246, label:GetWidth() + 24, context:GetWidth())
+	local popupHeight = context:GetHeight()
+	context:Resize(popupWidth, popupHeight)
+
+	local x, y, left, top = HUD_MENU_LAYOUT_POPUP(context, label, nil, ACUTIL_sysmenuButton)
+	context:SetGravity(x < 0 and ui.LEFT or ui.RIGHT, y < 0 and ui.TOP or ui.BOTTOM)
+
+	if x < 0 then
+		x = x - left
 	end
-
-	local sysMenuFrame = ui.GetFrame("sysmenu");
-	local status = sysMenuFrame:GetChild("status");
-	local acutilbutton = sysMenuFrame:GetChild("acutiladdon");
-	local margin = status:GetMargin();
-	frm:Resize(1920 , 100);
-	frm:MoveFrame(sysMenuFrame:GetX(), sysMenuFrame:GetY()+35);
-	frm:SetSkinName("systemmenu_vertical 잠정제거");
-
-	ACUTIL_sysmenuMargin = acutilbutton:GetMargin().right;
-
-	for k,v in pairs(ACUTIL_sysmenuAddons) do
-		local btn = frm:CreateOrGetControl("button", "acutilAddon"..tostring(k), status:GetWidth(), status:GetHeight(), ui.LEFT, ui.BOTTOM, 0, margin.top, margin.right, margin.bottom);
-		local btnMargin = btn:GetMargin();
-		btn:SetMargin(btnMargin.left, btnMargin.top, ACUTIL_sysmenuMargin, btnMargin.bottom);
-		btn:CloneFrom(status);
-		AUTO_CAST(btn);
-		btn:SetImage(v.icon);
-
-		--local byFullString = string.find(v.functionString, ')') ~= nil;
-		btn:SetEventScript(ui.LBUTTONUP, v.functionString);
-		btn:SetTextTooltip("{@st59}"..v.tooltip);
-
-		ACUTIL_sysmenuMargin = ACUTIL_sysmenuMargin-39;
+	if y < 0 then
+		y = y - top
 	end
+	
+	local mouseX = math.floor(ui.GetCursorPosX() * ui.GetClientInitialWidth() / ui.GetSceneWidth())
+	local mouseY = math.floor(ui.GetCursorPosY() * ui.GetClientInitialHeight() / ui.GetSceneHeight())
+	context:SetOffset(x - mouseX, y - mouseY)
+
+	ui.CloseFrame('apps')
+	PIPHELP_HIDE(ui.GetFrame('piphelp'))
+	ui.OpenContextMenu(context)
 end
 
 function ACUTIL_SYSMENU_ICON(frame)
-	if acutil.tableLength(ACUTIL_sysmenuAddons) > 0 then
-		local extraBag = frame:GetChild('extraBag');
-		local offsetX = 39;
-		local rightMargin = 0;
-		for idx = 0, frame:GetChildCount()-1 do
-			local t = frame:GetChildByIndex(idx):GetMargin().right;
-			if rightMargin < t and frame:GetChildByIndex(idx):GetName() ~= "acutiladdon" then
-				rightMargin = t;
+	if not ACUTIL_sysmenuButton and acutil.tableLength(ACUTIL_sysmenuAddons) > 0 then
+		local sysmenuDock = frame:GetChild('hudMenuDock')
+		if not sysmenuDock then return end
+
+		-- shift other buttons to the right, so we can place addons button at the left
+		local firstBtn = nil;
+		local offsetX = 50;
+		for i = 1, sysmenuDock:GetChildCount() do
+			local child = sysmenuDock:GetChildByIndex(i - 1);
+			local childType = child:GetClassName()
+			
+			-- maybe somebody can help 'optimize' this?
+			if childType == "button" then
+				if firstBtn == nil then
+					firstBtn = child
+				end
+
+				local childName = child:GetName()
+				if childName ~= "acutiladdon" then
+					local margin = child:GetMargin()
+					child:SetMargin(margin.left + offsetX, margin.top, margin.right, margin.bottom)
+				end
 			end
 		end
-		rightMargin = rightMargin + offsetX;
-		local margin = extraBag:GetMargin();
-		local btn = frame:CreateOrGetControl("button", "acutiladdon", extraBag:GetWidth(), extraBag:GetHeight(), ui.LEFT, ui.BOTTOM, 0, margin.top, margin.right, margin.bottom);
-		local btnMargin = btn:GetMargin();
-		btn:SetMargin(btnMargin.left, btnMargin.top, rightMargin, btnMargin.bottom);
-		btn:CloneFrom(extraBag);
-		AUTO_CAST(btn);
-		btn:SetImage("sysmenu_sys");
-		btn:SetUserValue("IS_VAR_ICON", "YES");
 
+		if not firstBtn then return end
+
+		local dockWidth = sysmenuDock:GetWidth()
+		local dockHeight = sysmenuDock:GetHeight()
+		sysmenuDock:Resize(dockWidth + offsetX, dockHeight)
+
+		local btn = sysmenuDock:CreateOrGetControl("button", "acutiladdon", firstBtn:GetWidth(), firstBtn:GetHeight(), ui.LEFT, ui.BOTTOM, 0, 0, 0, 0);
+		AUTO_CAST(btn);
+		btn:CloneFrom(firstBtn);
+		btn:SetImage("sysmenu_sys");
 		btn:SetEventScript(ui.LBUTTONUP, 'ACUTIL_OPEN_ADDON_SYSMENU');
 		btn:SetTextTooltip("{@st59}Addons");
+		
+		btn:SetPos(firstBtn:GetX() - offsetX, firstBtn:GetY());
+		sysmenuDock:Invalidate()
+
+		ACUTIL_sysmenuButton = btn
 	end
 end
 
-function SYSMENU_CHECK_HIDE_VAR_ICONS_HOOKED(frame, isAcutil)
-	if isAcutil == nil then
-		_G["SYSMENU_CHECK_HIDE_VAR_ICONS_OLD"](frame);
-	end
-
-	ACUTIL_SYSMENU_ICON(frame);
-end
-
-function SYSMENU_CREATE_VARICON_HOOKED(frame, status, ctrlName, frameName, imageName, startX, offsetX, hotkeyName)
-	local margin = startX;
-	margin = _G["SYSMENU_CREATE_VARICON_OLD"](frame, status, ctrlName, frameName, imageName, startX, offsetX, hotkeyName);
-
-	ACUTIL_SYSMENU_ICON(frame);
-	return margin;
-end
-
-acutil.setupHook(SYSMENU_CHECK_HIDE_VAR_ICONS_HOOKED, "SYSMENU_CHECK_HIDE_VAR_ICONS");
-acutil.setupHook(SYSMENU_CREATE_VARICON_HOOKED, "SYSMENU_CREATE_VARICON");
-
-local sysmenuFrame = ui.GetFrame("sysmenu");
-SYSMENU_CHECK_HIDE_VAR_ICONS(sysmenuFrame);
 
 
 -- ================================================================
