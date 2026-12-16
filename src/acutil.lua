@@ -579,7 +579,7 @@ function ACUTIL_OPEN_ADDON_SYSMENU(parent, ctrl, argStr, index)
 end
 
 function ACUTIL_SYSMENU_ICON(frame)
-	if not ACUTIL_sysmenuButton and acutil.tableLength(ACUTIL_sysmenuAddons) > 0 then
+	if acutil.tableLength(ACUTIL_sysmenuAddons) > 0 then
 		local sysmenuDock = frame:GetChild('hudMenuDock')
 		if not sysmenuDock then return end
 
