@@ -532,7 +532,7 @@ function acutil.addSysIcon(name, icon, tooltip, functionString)
 	ACUTIL_sysmenuAddons[name].tooltip = tooltip;
 	ACUTIL_sysmenuAddons[name].functionString = functionString;
 
-	ACUTIL_SYSMENU_ICON(ui.GetFrame("sysmenu"))
+	SYSMENU_CHECK_HIDE_VAR_ICONS_HOOKED(ui.GetFrame("sysmenu"), true);
 end
 
 function ACUTIL_OPEN_ADDON_SYSMENU(parent, ctrl, argStr, index)
@@ -583,13 +583,16 @@ function ACUTIL_SYSMENU_ICON(frame)
 		local sysmenuDock = frame:GetChild('hudMenuDock')
 		if not sysmenuDock then return end
 
+		local addonBtn = sysmenuDock:GetChild('acutiladdon')
+		if addonBtn then return end
+
 		-- shift other buttons to the right, so we can place addons button at the left
 		local firstBtn = nil;
 		local offsetX = 50;
 		for i = 1, sysmenuDock:GetChildCount() do
 			local child = sysmenuDock:GetChildByIndex(i - 1);
 			local childType = child:GetClassName()
-			
+
 			-- maybe somebody can help 'optimize' this?
 			if childType == "button" then
 				if firstBtn == nil then
@@ -598,7 +601,7 @@ function ACUTIL_SYSMENU_ICON(frame)
 
 				local childName = child:GetName()
 				if childName ~= "acutiladdon" then
-					local margin = child:GetMargin()
+					local margin = child:GetOriginalMargin()
 					child:SetMargin(margin.left + offsetX, margin.top, margin.right, margin.bottom)
 				end
 			end
@@ -606,8 +609,8 @@ function ACUTIL_SYSMENU_ICON(frame)
 
 		if not firstBtn then return end
 
-		local dockWidth = sysmenuDock:GetWidth()
-		local dockHeight = sysmenuDock:GetHeight()
+		local dockWidth = sysmenuDock:GetOriginalWidth()
+		local dockHeight = sysmenuDock:GetOriginalHeight()
 		sysmenuDock:Resize(dockWidth + offsetX, dockHeight)
 
 		local btn = sysmenuDock:CreateOrGetControl("button", "acutiladdon", firstBtn:GetWidth(), firstBtn:GetHeight(), ui.LEFT, ui.BOTTOM, 0, 0, 0, 0);
@@ -624,7 +627,15 @@ function ACUTIL_SYSMENU_ICON(frame)
 	end
 end
 
+function SYSMENU_CHECK_HIDE_VAR_ICONS_HOOKED(frame, isAcutil)
+	if isAcutil == nil then
+		_G["SYSMENU_CHECK_HIDE_VAR_ICONS_OLD"](frame);
+	end
 
+	ACUTIL_SYSMENU_ICON(frame);
+end
+
+acutil.setupHook(SYSMENU_CHECK_HIDE_VAR_ICONS_HOOKED, "SYSMENU_CHECK_HIDE_VAR_ICONS");
 
 -- ================================================================
 -- Return
